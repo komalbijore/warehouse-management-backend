@@ -2,6 +2,12 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework import serializers
+from .models import (
+    Pallet,
+    WarehouseLocation,
+    Shuttle,
+    OccupancyHistory,
+)
 
 User = get_user_model()
 
@@ -52,3 +58,105 @@ class UserSerializer(serializers.ModelSerializer):
         user.groups.set([Group.objects.get(name=role)])
 
         return user
+
+
+    def update(self, instance, validated_data):
+        role = validated_data.pop("role", None)
+        password = validated_data.pop("password", None)
+
+        for attribute, value in validated_data.items():
+            setattr(instance, attribute, value)
+
+        if password:
+            instance.set_password(password)
+
+        instance.save()
+
+        if role:
+            instance.groups.set([Group.objects.get(name=role)])
+
+        return instance
+
+
+class PalletSerializer(serializers.ModelSerializer):
+
+    destination_location_code = serializers.CharField(
+        source="destination_location.location_code",
+        read_only=True
+    )
+
+    class Meta:
+        model = Pallet
+        fields = [
+            "id",
+            "pallet_number",
+            "barcode",
+            "product_name",
+            "quantity",
+            "destination_location",
+            "destination_location_code",
+            "created_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+            "destination_location_code",
+        ]
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError(
+                "Quantity must be greater than zero."
+            )
+
+        return value
+
+    def validate_destination_location(self, value):
+        if value.location_type == "TRANSFER":
+            raise serializers.ValidationError(
+                "A pallet cannot be stored at the transfer point."
+            )
+
+        if value.is_occupied:
+            raise serializers.ValidationError(
+                "This storage location is already occupied."
+            )
+
+        return value
+
+
+class WarehouseLocationSerializer(serializers.ModelSerializer):
+
+    pallet = PalletSerializer(read_only=True)
+
+    class Meta:
+        model = WarehouseLocation
+        fields = [
+            "id",
+            "location_code",
+            "location_type",
+            "is_occupied",
+            "pallet",
+        ]
+
+class ShuttleSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Shuttle
+        fields = [
+            "id",
+            "identifier",
+            "status",
+            "battery_percentage",
+        ]
+
+class OccupancyHistorySerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = OccupancyHistory
+        fields = [
+            "date",
+            "occupied_count",
+            "free_count",
+        ]

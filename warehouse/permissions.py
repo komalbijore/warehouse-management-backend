@@ -10,3 +10,15 @@ class IsAdminRole(BasePermission):
             request.user.is_authenticated
             and request.user.groups.filter(name="Admin").exists()
         )
+
+
+class IsAdminOrTechnician(BasePermission):
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and request.user.groups.filter(
+                name__in=["Admin", "Technician"]
+            ).exists()
+        )
