@@ -29,11 +29,55 @@ class UserSerializer(serializers.ModelSerializer):
             "password": {"write_only": True},
         }
 
+    def validate_username(self, value):
+        value = value.strip()
+
+        if len(value) < 3:
+            raise serializers.ValidationError(
+                "Username must contain at least 3 characters."
+            )
+
+        if len(value) > 150:
+            raise serializers.ValidationError(
+                "Username cannot exceed 150 characters."
+            )
+
+        return value
+
+    def validate_email(self, value):
+        value = value.strip()
+
+        if len(value) > 254:
+            raise serializers.ValidationError(
+                "Email cannot exceed 254 characters."
+            )
+
+        return value
+
+    def validate_password(self, value):
+        if len(value) < 12:
+            raise serializers.ValidationError(
+                "Password must contain at least 12 characters."
+            )
+
+        if len(value) > 128:
+            raise serializers.ValidationError(
+                "Password cannot exceed 128 characters."
+            )
+
+        return value
+
     def validate_role(self, value):
         allowed_roles = ["Admin", "Auditor", "Technician"]
 
         if value not in allowed_roles:
             raise serializers.ValidationError("Invalid role.")
+
+        # Prevent creating another Admin or assigning Admin role.
+        if value == "Admin":
+            raise serializers.ValidationError(
+                "Admin role cannot be assigned."
+            )
 
         return value
 
@@ -58,7 +102,6 @@ class UserSerializer(serializers.ModelSerializer):
         user.groups.set([Group.objects.get(name=role)])
 
         return user
-
 
     def update(self, instance, validated_data):
         role = validated_data.pop("role", None)

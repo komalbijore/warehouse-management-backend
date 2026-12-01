@@ -13,6 +13,7 @@ class IsAdminRole(BasePermission):
 
 
 class IsAdminOrTechnician(BasePermission):
+    message = "Only Admin or Technician users can perform this action."
 
     def has_permission(self, request, view):
         return (
